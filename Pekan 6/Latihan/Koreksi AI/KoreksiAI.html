@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>WebGIS Infrastruktur Jembatan & Jalan - Dinas PUPR</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    
+    <!-- Google Fonts: Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        /* ==========================================================================
+           RESET & STYLES UTAMA
+           ========================================================================== */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #080612;
+            color: #F3F4F6;
+        }
+
+        #map {
+            width: 100%;
+            height: 100vh;
+            z-index: 1;
+            background: #080612;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 12, 29, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(139, 92, 246, 0.4);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #8B5CF6;
+        }
+
+        /* ==========================================================================
+           FUTURISTIC GLASSMORPHISM PANELS (UI OVERLAYS)
+           ========================================================================== */
+        .glass-panel {
+            background: rgba(14, 11, 28, 0.82);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(139, 92, 246, 0.28);
+            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.6), inset 0 0 15px rgba(139, 92, 246, 0.08);
+            border-radius: 16px;
+            z-index: 1000;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .glass-panel:hover {
+            border-color: rgba(139, 92, 246, 0.45);
+            box-shadow: 0 14px 40px rgba(0, 0, 0, 0.7), 0 0 20px rgba(139, 92, 246, 0.15);
+        }
+
+        /* 1. BRANDING HEADER */
+        .header-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            padding: 16px 20px;
+            max-width: 380px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .header-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #7C3AED, #39FF14);
+            padding: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 15px rgba(57, 255, 20, 0.3);
+        }
+
+        .brand-icon-inner {
+            width: 100%;
+            height: 100%;
+            background: #0D0A1C;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #39FF14;
+            font-size: 18px;
+        }
+
+        .brand-title h1 {
+            font-size: 15px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            color: #FFFFFF;
+            text-transform: uppercase;
+            line-height: 1.2;
+            background: linear-gradient(90deg, #FFFFFF, #D8B4FE);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand-title p {
+            font-size: 11px;
+            color: #9CA3AF;
+            font-weight: 500;
+            margin-top: 2px;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 20px;
+            background: rgba(57, 255, 20, 0.1);
+            border: 1px solid rgba(57, 255, 20, 0.3);
+            font-size: 10px;
+            font-weight: 700;
+            color: #39FF14;
+            letter-spacing: 0.5px;
+            width: fit-content;
+        }
+
+        .pulse-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background-color: #39FF14;
+            box-shadow: 0 0 8px #39FF14;
+            animation: pulse 1.8s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(57, 255, 20, 0.7); }
+            70% { transform: scale(1.1); box-shadow: 0 0 0 8px rgba(57, 255, 20, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(57, 255, 20, 0); }
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 4px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 8px 6px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 14px;
+            font-weight: 800;
+            color: #39FF14;
+        }
+
+        .stat-label {
+            font-size: 9px;
+            color: #9CA3AF;
+            margin-top: 2px;
+            text-transform: uppercase;
+        }
+
+        /* 2. FLOATING SEARCH BAR */
+        .search-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 320px;
+            padding: 8px;
+        }
+
+        .search-box {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 14px;
+            color: #8B5CF6;
+            font-size: 14px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 14px 12px 40px;
+            background: rgba(20, 16, 40, 0.6);
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            border-radius: 10px;
+            color: #FFFFFF;
+            font-size: 13px;
+            font-family: inherit;
+            outline: none;
+            transition: all 0.25s ease;
+        }
+
+        .search-input::placeholder {
+            color: #6B7280;
+        }
+
+        .search-input:focus {
+            background: rgba(25, 20, 50, 0.9);
+            border-color: #39FF14;
+            box-shadow: 0 0 12px rgba(57, 255, 20, 0.25);
+        }
+
+        .search-results {
+            margin-top: 8px;
+            max-height: 220px;
+            overflow-y: auto;
+            display: none;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .search-results.active {
+            display: flex;
+        }
+
+        .search-item {
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.03);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: background 0.2s;
+        }
+
+        .search-item:hover {
+            background: rgba(139, 92, 246, 0.25);
+        }
+
+        .search-item-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #F3F4F6;
+        }
+
+        .search-item-sub {
+            font-size: 10px;
+            color: #39FF14;
+        }
+
+        /* 3. LAYER CONTROL PANEL */
+        .layer-panel {
+            position: absolute;
+            top: 80px;
+            right: 20px;
+            width: 320px;
+            padding: 16px;
+        }
+
+        .panel-title {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: #A855F7;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .layer-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .layer-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 10px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 10px;
+        }
+
+        .layer-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .layer-color-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 4px;
+            box-shadow: 0 0 6px currentColor;
+        }
+
+        .layer-name {
+            font-size: 12px;
+            font-weight: 600;
+            color: #E5E7EB;
+        }
+
+        /* Modern IOS-Style Switch Toggle */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 38px;
+            height: 20px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: rgba(255, 255, 255, 0.15);
+            transition: .3s cubic-bezier(0.4, 0, 0.2, 1);
+            border-radius: 20px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 3px;
+            bottom: 3px;
+            background-color: #FFFFFF;
+            transition: .3s cubic-bezier(0.4, 0, 0.2, 1);
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: #7C3AED;
+        }
+
+        input:checked + .slider.neon-green {
+            background-color: #00FF88;
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(18px);
+            background-color: #090714;
+        }
+
+        /* Basemap Selector */
+        .basemap-selector {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .basemap-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .basemap-btn {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: #9CA3AF;
+            padding: 6px 4px;
+            font-size: 10px;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+        }
+
+        .basemap-btn:hover {
+            color: #FFFFFF;
+            background: rgba(139, 92, 246, 0.2);
+        }
+
+        .basemap-btn.active {
+            background: #7C3AED;
+            color: #FFFFFF;
+            border-color: #39FF14;
+            box-shadow: 0 0 10px rgba(57, 255, 20, 0.3);
+        }
+
+        /* 4. COLLAPSIBLE LEGEND PANEL */
+        .legend-panel {
+            position: absolute;
+            bottom: 25px;
+            left: 20px;
+            width: 270px;
+            padding: 14px;
+        }
+
+        .legend-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+        }
+
+        .legend-title {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: #39FF14;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .toggle-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: none;
+            color: #A855F7;
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 11px;
+            transition: transform 0.3s ease, background 0.2s;
+        }
+
+        .toggle-btn:hover {
+            background: rgba(139, 92, 246, 0.3);
+            color: #FFFFFF;
+        }
+
+        .legend-content {
+            margin-top: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 200px;
+            overflow: hidden;
+            transition: all 0.3s ease-in-out;
+            opacity: 1;
+        }
+
+        .legend-content.collapsed {
+            max-height: 0;
+            margin-top: 0;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 11px;
+            color: #D1D5DB;
+        }
+
+        .legend-symbol-circle {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            border: 2px solid #FFFFFF;
+            box-shadow: 0 0 8px currentColor;
+        }
+
+        .legend-symbol-line {
+            width: 20px;
+            height: 4px;
+            border-radius: 2px;
+            box-shadow: 0 0 6px currentColor;
+        }
+
+        .legend-symbol-poly {
+            width: 18px;
+            height: 12px;
+            border-radius: 3px;
+            border: 1px dashed #A855F7;
+            background: rgba(139, 92, 246, 0.25);
+        }
+
+        /* ==========================================================================
+           LEAFLET CONTROL OVERRIDES
+           ========================================================================== */
+        .leaflet-control-zoom {
+            border: none !important;
+            margin-bottom: 25px !important;
+            margin-right: 20px !important;
+            box-shadow: none !important;
+        }
+
+        .leaflet-control-zoom a {
+            background-color: rgba(14, 11, 28, 0.85) !important;
+            color: #39FF14 !important;
+            border: 1px solid rgba(139, 92, 246, 0.4) !important;
+            backdrop-filter: blur(12px) !important;
+            border-radius: 10px !important;
+            margin-bottom: 6px !important;
+            width: 34px !important;
+            height: 34px !important;
+            line-height: 34px !important;
+            font-size: 16px !important;
+            transition: all 0.2s ease !important;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4) !important;
+        }
+
+        .leaflet-control-zoom a:hover {
+            background-color: #7C3AED !important;
+            color: #FFFFFF !important;
+            border-color: #39FF14 !important;
+            box-shadow: 0 0 12px rgba(57, 255, 20, 0.4) !important;
+        }
+
+        /* Scale Bar Futurist Style */
+        .leaflet-control-scale {
+            margin-bottom: 25px !important;
+            margin-right: 65px !important;
+        }
+
+        .leaflet-control-scale-line {
+            background: rgba(14, 11, 28, 0.85) !important;
+            backdrop-filter: blur(12px) !important;
+            border: 2px solid #8B5CF6 !important;
+            border-top: none !important;
+            color: #39FF14 !important;
+            font-family: 'Plus Jakarta Sans', sans-serif !important;
+            font-weight: 700 !important;
+            font-size: 10px !important;
+            padding: 3px 8px !important;
+            border-radius: 0 0 6px 6px !important;
+            box-shadow: 0 0 12px rgba(139, 92, 246, 0.3) !important;
+            letter-spacing: 0.5px;
+        }
+
+        .leaflet-container .leaflet-control-attribution {
+            background: rgba(8, 6, 18, 0.7) !important;
+            color: #6B7280 !important;
+            backdrop-filter: blur(8px) !important;
+            font-size: 9px !important;
+            padding: 2px 8px !important;
+            border-top-left-radius: 6px !important;
+        }
+        .leaflet-container .leaflet-control-attribution a {
+            color: #A855F7 !important;
+            text-decoration: none;
+        }
+
+        /* Custom Popup Styling */
+        .leaflet-popup-content-wrapper {
+            background: rgba(14, 11, 28, 0.94) !important;
+            backdrop-filter: blur(20px) !important;
+            border: 1px solid rgba(139, 92, 246, 0.5) !important;
+            border-radius: 14px !important;
+            color: #F3F4F6 !important;
+            padding: 0 !important;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.7), 0 0 20px rgba(139, 92, 246, 0.2) !important;
+            overflow: hidden;
+            width: 280px;
+        }
+
+        .leaflet-popup-tip {
+            background: rgba(14, 11, 28, 0.94) !important;
+            border: 1px solid rgba(139, 92, 246, 0.5) !important;
+            box-shadow: none !important;
+        }
+
+        .popup-header {
+            background: linear-gradient(135deg, rgba(124, 58, 237, 0.4), rgba(57, 255, 20, 0.15));
+            padding: 12px 14px;
+            border-bottom: 1px solid rgba(139, 92, 246, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .popup-header h3 {
+            font-size: 13px;
+            font-weight: 700;
+            color: #FFFFFF;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .popup-header .popup-category {
+            font-size: 9px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: #39FF14;
+            color: #090714;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        .popup-body {
+            padding: 12px 14px;
+        }
+
+        .popup-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+        }
+
+        .popup-table tr {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .popup-table tr:last-child {
+            border-bottom: none;
+        }
+
+        .popup-table td {
+            padding: 6px 0;
+        }
+
+        .popup-table td.label {
+            color: #9CA3AF;
+            font-weight: 500;
+            width: 40%;
+        }
+
+        .popup-table td.value {
+            color: #F3F4F6;
+            font-weight: 600;
+            text-align: right;
+        }
+
+        .popup-footer {
+            padding: 8px 14px;
+            background: rgba(0, 0, 0, 0.2);
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 10px;
+            color: #39FF14;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        /* Mobile Layout Adjustments */
+        @media (max-width: 768px) {
+            .header-panel {
+                top: 12px;
+                left: 12px;
+                right: 12px;
+                max-width: none;
+            }
+
+            .layer-panel {
+                top: auto;
+                bottom: 80px;
+                right: 12px;
+                left: 12px;
+                width: auto;
+                max-height: 40vh;
+                overflow-y: auto;
+            }
+
+            .search-panel {
+                top: 160px;
+                left: 12px;
+                right: 12px;
+                width: auto;
+            }
+
+            .legend-panel {
+                bottom: 12px;
+                left: 12px;
+                width: calc(100% - 24px);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- CONTAINER PETA FULLSCREEN -->
+    <div id="map"></div>
+
+    <!-- 1. FLOATING HEADER BRANDING PANEL -->
+    <div class="glass-panel header-panel">
+        <div class="header-brand">
+            <div class="brand-icon">
+                <div class="brand-icon-inner">
+                    <i class="fa-solid fa-bridge"></i>
+                </div>
+            </div>
+            <div class="brand-title">
+                <h1>WebGIS Infrastruktur & Jembatan</h1>
+                <p>Dinas Pekerjaan Umum & Penataan Ruang (PUPR)</p>
+            </div>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 2px;">
+            <div class="status-badge">
+                <div class="pulse-dot"></div> MONITORING REALTIME
+            </div>
+            <span style="font-size: 10px; color: #9CA3AF;"><i class="fa-solid fa-location-dot" style="color: #8B5CF6;"></i> Kota Tangerang</span>
+        </div>
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value" id="stat-jembatan">8</div>
+                <div class="stat-label">Jembatan</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-jalan">42.8</div>
+                <div class="stat-label">Km Jalan</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-kecamatan">3</div>
+                <div class="stat-label">Kecamatan</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. FLOATING SEARCH PANEL -->
+    <div class="glass-panel search-panel">
+        <div class="search-box">
+            <i class="fa-solid fa-magnifying-glass search-icon"></i>
+            <input type="text" id="search-input" class="search-input" placeholder="Cari Jembatan / Kecamatan / Jalan..." autocomplete="off">
+        </div>
+        <div id="search-results" class="search-results"></div>
+    </div>
+
+    <!-- 3. FLOATING LAYER CONTROL PANEL -->
+    <div class="glass-panel layer-panel">
+        <div class="panel-title">
+            <i class="fa-solid fa-layer-group"></i> Kontrol Layer GIS
+        </div>
+        <div class="layer-list">
+            <!-- Layer Titik Jembatan -->
+            <div class="layer-item">
+                <div class="layer-info">
+                    <div class="layer-color-indicator" style="background: #39FF14; color: #39FF14;"></div>
+                    <span class="layer-name">Titik Jembatan</span>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="toggle-jembatan" checked>
+                    <span class="slider neon-green"></span>
+                </label>
+            </div>
+            <!-- Layer Garis Jalan -->
+            <div class="layer-item">
+                <div class="layer-info">
+                    <div class="layer-color-indicator" style="background: #00E5FF; color: #00E5FF;"></div>
+                    <span class="layer-name">Jaringan Jalan</span>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="toggle-jalan" checked>
+                    <span class="slider neon-green"></span>
+                </label>
+            </div>
+            <!-- Layer Poligon Kecamatan -->
+            <div class="layer-item">
+                <div class="layer-info">
+                    <div class="layer-color-indicator" style="background: #A855F7; color: #A855F7;"></div>
+                    <span class="layer-name">Batas Kecamatan</span>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="toggle-kecamatan" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Basemap Switcher -->
+        <div class="basemap-selector">
+            <div class="panel-title" style="font-size: 10px; margin-bottom: 6px;">
+                <i class="fa-solid fa-map"></i> Pilihan Basemap
+            </div>
+            <div class="basemap-grid">
+                <button class="basemap-btn active" onclick="switchBasemap('dark')">Carto Dark</button>
+                <button class="basemap-btn" onclick="switchBasemap('light')">Carto Light</button>
+                <button class="basemap-btn" onclick="switchBasemap('satellite')">Satellite</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. FLOATING COLLAPSIBLE LEGEND PANEL -->
+    <div class="glass-panel legend-panel">
+        <div class="legend-header" onclick="toggleLegend()">
+            <div class="legend-title">
+                <i class="fa-solid fa-list-check"></i> Legenda Peta
+            </div>
+            <button class="toggle-btn" id="legend-toggle-icon">
+                <i class="fa-solid fa-chevron-up"></i>
+            </button>
+        </div>
+        <div class="legend-content" id="legend-content">
+            <div class="legend-item">
+                <div class="legend-symbol-circle" style="background: #39FF14; color: #39FF14;"></div>
+                <span>Jembatan (Kondisi Baik)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-symbol-circle" style="background: #FBBF24; color: #FBBF24;"></div>
+                <span>Jembatan (Rusak Ringan)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-symbol-circle" style="background: #EC4899; color: #EC4899;"></div>
+                <span>Jembatan (Perlu Pemeliharaan)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-symbol-line" style="background: #00E5FF; color: #00E5FF;"></div>
+                <span>Jaringan Jalan Utama</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-symbol-poly"></div>
+                <span>Wilayah Batas Kecamatan</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS Library -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        /* ==========================================================================
+           1. INISIALISASI PETA & BASEMAP
+           ========================================================================== */
+        const initialCoords = [-6.1783, 106.6319]; // Koordinat Pusat Kota Tangerang
+        const map = L.map('map', {
+            zoomControl: false,
+            attributionControl: true
+        }).setView(initialCoords, 13);
+
+        // Posisi Zoom Control di Kanan Bawah
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+        // Dynamic Scale Bar
+        const scaleControl = L.control.scale({
+            metric: true,
+            imperial: false,
+            position: 'bottomright'
+        }).addTo(map);
+
+        // Basemap Tile Layers
+        const basemaps = {
+            dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap &copy; CARTO'
+            }),
+            light: L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap &copy; CARTO'
+            }),
+            satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                maxZoom: 19,
+                attribution: '&copy; Esri World Imagery'
+            })
+        };
+
+        // Pasang Default Basemap (Dark Matter untuk Tema Futuristik)
+        basemaps.dark.addTo(map);
+
+        function switchBasemap(type) {
+            Object.keys(basemaps).forEach(k => map.removeLayer(basemaps[k]));
+            basemaps[type].addTo(map);
+            
+            document.querySelectorAll('.basemap-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        /* ==========================================================================
+           2. DATASET GEOJSON (KECAMATAN, JALAN, JEMBATAN)
+           ========================================================================== */
+        // Data Poligon Wilayah Kecamatan
+        const kecamatanGeoJSON = {
+            "type": "FeatureCollection",
+            "features": [
+                {
+                    "type": "Feature",
+                    "properties": { "nama": "Kecamatan Tangerang", "kode": "36.71.01", "luas": "15.79 Km²", "jembatan": 4 },
+                    "geometry": {
+                        "type": "Polygon",
+                        "coordinates": [[[106.605, -6.165], [106.655, -6.165], [106.655, -6.195], [106.605, -6.195], [106.605, -6.165]]]
+                    }
+                },
+                {
+                    "type": "Feature",
+                    "properties": { "nama": "Kecamatan Karawaci", "kode": "36.71.02", "luas": "13.48 Km²", "jembatan": 2 },
+                    "geometry": {
+                        "type": "Polygon",
+                        "coordinates": [[[106.565, -6.165], [106.605, -6.165], [106.605, -6.210], [106.565, -6.210], [106.565, -6.165]]]
+                    }
+                },
+                {
+                    "type": "Feature",
+                    "properties": { "nama": "Kecamatan Cipondoh", "kode": "36.71.03", "luas": "17.91 Km²", "jembatan": 2 },
+                    "geometry": {
+                        "type": "Polygon",
+                        "coordinates": [[[106.655, -6.165], [106.700, -6.165], [106.700, -6.205], [106.655, -6.205], [106.655, -6.165]]]
+                    }
+                }
+            ]
+        };
+
+        // Data Garis Jaringan Jalan
+        const jalanGeoJSON = {
+            "type": "FeatureCollection",
+            "features": [
+                {
+                    "type": "Feature",
+                    "properties": { "nama": "Jl. Raya Daan Mogot", "fungsi": "Jalan Nasional", "panjang": "12.4 Km", "status": "Baik" },
+                    "geometry": {
+                        "type": "LineString",
+                        "coordinates": [[106.570, -6.170], [106.620, -6.172], [106.660, -6.173], [106.695, -6.175]]
+                    }
+                },
+                {
+                    "type": "Feature",
+                    "properties": { "nama": "Jl. M.H. Thamrin", "fungsi": "Jalan Provinsi", "panjang": "8.6 Km", "status": "Baik" },
+                    "geometry": {
+                        "type": "LineString",
+                        "coordinates": [[106.630, -6.168], [106.632, -6.195], [106.635, -6.215]]
+                    }
+                },
+                {
+                    "type": "Feature",
+                    "properties": { "nama": "Jl. Teuku Umar", "fungsi": "Jalan Kota", "panjang": "6.2 Km", "status": "Sedang" },
+                    "geometry": {
+                        "type": "LineString",
+                        "coordinates": [[106.580, -6.185], [106.620, -6.183], [106.640, -6.185]]
+                    }
+                }
+            ]
+        };
+
+        // Data Titik Jembatan
+        const jembatanGeoJSON = {
+            "type": "FeatureCollection",
+            "features": [
+                {
+                    "type": "Feature",
+                    "properties": { "nama": "Jembatan Cisadane Utama", "kode": "JMB-TNG-001", "kecamatan": "Tangerang", "kondisi": "Baik", "panjang": "85 m", "tahun": "2018" },
+                    "geometry": { "type": "Point", "coordinates": [106.628, -6.172] }
+                },
+                {
+                    "type": "Feature",
+                    "properties": { "nama": "Jembatan Karawaci Megah", "kode": "JMB-KRW-002", "kecamatan": "Karawaci", "kondisi": "Baik", "panjang": "62 m", "tahun": "2020" },
+                    "geometry": { "type": "Point", "coordinates": [106.595, -6.180] }
+                },
+                {
+                    "type": "Feature",
+                    "properties": { "nama": "Jembatan Cipondoh Asri", "kode": "JMB-CPD-003", "kecamatan": "Cipondoh", "kondisi": "Rusak Ringan", "panjang": "45 m", "tahun": "2015" },
+                    "geometry": { "type": "Point", "coordinates": [106.670, -6.182] }
+                },
+                {
+                    "type": "Feature",
+                    "properties": { "nama": "Jembatan Daan Mogot Flyover", "kode": "JMB-TNG-004", "kecamatan": "Tangerang", "kondisi": "Baik", "panjang": "110 m", "tahun": "2021" },
+                    "geometry": { "type": "Point", "coordinates": [106.645, -6.173] }
+                },
+                {
+                    "type": "Feature",
+                    "properties": { "nama": "Jembatan Pasar Lama", "kode": "JMB-TNG-005", "kecamatan": "Tangerang", "kondisi": "Perlu Pemeliharaan", "panjang": "38 m", "tahun": "2010" },
+                    "geometry": { "type": "Point", "coordinates": [106.631, -6.178] }
+                }
+            ]
+        };
+
+        /* ==========================================================================
+           3. STYLING & INTERAKSI KARTOGRAFI
+           ========================================================================== */
+        // A. Layer Kecamatan (Poligon)
+        const kecamatanLayer = L.geoJSON(kecamatanGeoJSON, {
+            style: {
+                fillColor: '#8B5CF6',
+                fillOpacity: 0.18,
+                color: '#A855F7',
+                weight: 2,
+                dashArray: '4, 4'
+            },
+            onEachFeature: (feature, layer) => {
+                layer.on({
+                    mouseover: (e) => {
+                        e.target.setStyle({ fillOpacity: 0.45, color: '#00FF88', weight: 3 });
+                    },
+                    mouseout: (e) => {
+                        kecamatanLayer.resetStyle(e.target);
+                    },
+                    click: (e) => {
+                        const props = feature.properties;
+                        L.popup()
+                            .setLatLng(e.latlng)
+                            .setContent(`
+                                <div class="popup-header">
+                                    <h3><i class="fa-solid fa-map-location-dot"></i> ${props.nama}</h3>
+                                    <span class="popup-category">Wilayah</span>
+                                </div>
+                                <div class="popup-body">
+                                    <table class="popup-table">
+                                        <tr><td class="label">Kode Wilayah</td><td class="value">${props.kode}</td></tr>
+                                        <tr><td class="label">Luas Area</td><td class="value">${props.luas}</td></tr>
+                                        <tr><td class="label">Total Jembatan</td><td class="value">${props.jembatan} Unit</td></tr>
+                                    </table>
+                                </div>
+                                <div class="popup-footer">
+                                    <span>Status: Terverifikasi GIS PUPR</span>
+                                </div>
+                            `)
+                            .openOn(map);
+                    }
+                });
+            }
+        }).addTo(map);
+
+        // B. Layer Jalan (LineString)
+        const jalanLayer = L.geoJSON(jalanGeoJSON, {
+            style: {
+                color: '#00E5FF',
+                weight: 3.5,
+                opacity: 0.9
+            },
+            onEachFeature: (feature, layer) => {
+                layer.on({
+                    mouseover: (e) => { e.target.setStyle({ weight: 6, color: '#39FF14' }); },
+                    mouseout: (e) => { jalanLayer.resetStyle(e.target); },
+                    click: (e) => {
+                        const props = feature.properties;
+                        L.popup()
+                            .setLatLng(e.latlng)
+                            .setContent(`
+                                <div class="popup-header">
+                                    <h3><i class="fa-solid fa-road"></i> ${props.nama}</h3>
+                                    <span class="popup-category">Jalan</span>
+                                </div>
+                                <div class="popup-body">
+                                    <table class="popup-table">
+                                        <tr><td class="label">Fungsi Jalan</td><td class="value">${props.fungsi}</td></tr>
+                                        <tr><td class="label">Panjang Ruas</td><td class="value">${props.panjang}</td></tr>
+                                        <tr><td class="label">Kondisi Fisik</td><td class="value" style="color:#39FF14;">${props.status}</td></tr>
+                                    </table>
+                                </div>
+                            `)
+                            .openOn(map);
+                    }
+                });
+            }
+        }).addTo(map);
+
+        // C. Layer Jembatan (Point Marker Neon)
+        const searchableItems = [];
+
+        const jembatanLayer = L.geoJSON(jembatanGeoJSON, {
+            pointToLayer: (feature, latlng) => {
+                const kondisi = feature.properties.kondisi;
+                let color = '#39FF14'; // Baik (Neon Green)
+                if (kondisi === 'Rusak Ringan') color = '#FBBF24'; // Warning (Amber)
+                if (kondisi === 'Perlu Pemeliharaan') color = '#EC4899'; // Urgent (Magenta)
+
+                const marker = L.circleMarker(latlng, {
+                    radius: 7,
+                    fillColor: color,
+                    color: '#FFFFFF',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.95
+                });
+
+                // Simpan indeks pencarian
+                searchableItems.push({
+                    name: feature.properties.nama,
+                    sub: `${feature.properties.kecamatan} • ${kondisi}`,
+                    latlng: latlng,
+                    layer: marker,
+                    props: feature.properties
+                });
+
+                return marker;
+            },
+            onEachFeature: (feature, layer) => {
+                const props = feature.properties;
+                let statusColor = '#39FF14';
+                if (props.kondisi === 'Rusak Ringan') statusColor = '#FBBF24';
+                if (props.kondisi === 'Perlu Pemeliharaan') statusColor = '#EC4899';
+
+                layer.bindPopup(`
+                    <div class="popup-header">
+                        <h3><i class="fa-solid fa-bridge"></i> ${props.nama}</h3>
+                        <span class="popup-category">Jembatan</span>
+                    </div>
+                    <div class="popup-body">
+                        <table class="popup-table">
+                            <tr><td class="label">Kode Aset</td><td class="value">${props.kode}</td></tr>
+                            <tr><td class="label">Kecamatan</td><td class="value">${props.kecamatan}</td></tr>
+                            <tr><td class="label">Kondisi</td><td class="value" style="color: ${statusColor};">${props.kondisi}</td></tr>
+                            <tr><td class="label">Panjang Bentang</td><td class="value">${props.panjang}</td></tr>
+                            <tr><td class="label">Tahun Konstruksi</td><td class="value">${props.tahun}</td></tr>
+                        </table>
+                    </div>
+                    <div class="popup-footer">
+                        <span>Pemeriksaan Terakhir: 2026</span>
+                    </div>
+                `);
+            }
+        }).addTo(map);
+
+        /* ==========================================================================
+           4. KONTROL LAYER TOGGLE
+           ========================================================================== */
+        document.getElementById('toggle-jembatan').addEventListener('change', (e) => {
+            if (e.target.checked) map.addLayer(jembatanLayer);
+            else map.removeLayer(jembatanLayer);
+        });
+
+        document.getElementById('toggle-jalan').addEventListener('change', (e) => {
+            if (e.target.checked) map.addLayer(jalanLayer);
+            else map.removeLayer(jalanLayer);
+        });
+
+        document.getElementById('toggle-kecamatan').addEventListener('change', (e) => {
+            if (e.target.checked) map.addLayer(kecamatanLayer);
+            else map.removeLayer(kecamatanLayer);
+        });
+
+        /* ==========================================================================
+           5. PENCARIAN ATRIBUT & LOKASI REALTIME
+           ========================================================================== */
+        const searchInput = document.getElementById('search-input');
+        const searchResults = document.getElementById('search-results');
+
+        // Tambahkan Kecamatan ke Indeks Pencarian
+        kecamatanGeoJSON.features.forEach(f => {
+            const center = L.polygon(f.geometry.coordinates[0]).getBounds().getCenter();
+            searchableItems.push({
+                name: f.properties.nama,
+                sub: `Wilayah Kecamatan • ${f.properties.luas}`,
+                latlng: center
+            });
+        });
+
+        searchInput.addEventListener('input', (e) => {
+            const query = e.target.value.toLowerCase().trim();
+            searchResults.innerHTML = '';
+
+            if (query.length < 2) {
+                searchResults.classList.remove('active');
+                return;
+            }
+
+            const matches = searchableItems.filter(item => 
+                item.name.toLowerCase().includes(query) || item.sub.toLowerCase().includes(query)
+            );
+
+            if (matches.length > 0) {
+                matches.forEach(item => {
+                    const el = document.createElement('div');
+                    el.className = 'search-item';
+                    el.innerHTML = `
+                        <div>
+                            <div class="search-item-title">${item.name}</div>
+                            <div class="search-item-sub">${item.sub}</div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right" style="font-size: 10px; color: #8B5CF6;"></i>
+                    `;
+                    el.onclick = () => {
+                        map.flyTo(item.latlng, 16, { duration: 1.5 });
+                        if (item.layer) {
+                            setTimeout(() => item.layer.openPopup(), 1200);
+                        }
+                        searchResults.classList.remove('active');
+                        searchInput.value = item.name;
+                    };
+                    searchResults.appendChild(el);
+                });
+                searchResults.classList.add('active');
+            } else {
+                searchResults.innerHTML = `<div style="padding: 10px; font-size: 11px; color: #9CA3AF; text-align: center;">Data tidak ditemukan</div>`;
+                searchResults.classList.add('active');
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
+                searchResults.classList.remove('active');
+            }
+        });
+
+        /* ==========================================================================
+           6. TOGGLE LEGENDA (COLLAPSIBLE)
+           ========================================================================== */
+        function toggleLegend() {
+            const content = document.getElementById('legend-content');
+            const icon = document.getElementById('legend-toggle-icon').querySelector('i');
+            content.classList.toggle('collapsed');
+            
+            if (content.classList.contains('collapsed')) {
+                icon.className = 'fa-solid fa-chevron-down';
+            } else {
+                icon.className = 'fa-solid fa-chevron-up';
+            }
+        }
+    </script>
+</body>
+</html>

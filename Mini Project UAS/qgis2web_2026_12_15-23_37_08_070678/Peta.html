@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Peta Sebaran Lokasi Wisata - Kabupaten Wonosobo</title>
+
+    <!-- Google Fonts: Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Stylesheets Bawaan OpenLayers (qgis2web) -->
+    <link rel="stylesheet" href="./resources/ol.css">
+    <link rel="stylesheet" href="resources/fontawesome-all.min.css">
+    <link href="resources/photon-geocoder-autocomplete.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="./resources/ol-layerswitcher.css">
+    <link rel="stylesheet" href="./resources/qgis2web.css">
+
+    <style>
+        /* ==========================================================================
+           TEMA UTAMA: Casual Minimalist Cream & Coffee Palette (Sesuai Peta.html)
+           ========================================================================== */
+        :root {
+            --bg-cream: #FAF6F0;
+            --panel-bg: rgba(250, 246, 240, 0.88);
+            --border-brown: #E4D5C7;
+            --text-dark: #2C221E;
+            --text-muted: #6B5E55;
+            --primary-coffee: #4A3B32;
+            --accent-brown: #8C6D58;
+            --accent-warm: #C6A992;
+            --accent-hover: #362A23;
+            --shadow-soft: 0 8px 24px rgba(74, 59, 50, 0.12);
+            --radius-sharp: 6px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-cream);
+            color: var(--text-dark);
+            overflow: hidden;
+        }
+
+        #map {
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+
+        /* Glassmorphism Panel Floating Card */
+        .glass-panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-brown);
+            box-shadow: var(--shadow-soft);
+            border-radius: var(--radius-sharp);
+            transition: all 0.25s ease;
+        }
+
+        /* Header / Brand Title Banner */
+        .app-header {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            z-index: 1000;
+            padding: 14px 20px;
+            max-width: 350px;
+        }
+
+        .app-title {
+            margin: 0;
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--primary-coffee);
+            letter-spacing: -0.02em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .app-subtitle {
+            margin: 4px 0 0 0;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        /* Control Panel Sidebar Kanan */
+        .sidebar-control {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            z-index: 1000;
+            width: 320px;
+            max-height: calc(100vh - 32px);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow-y: auto;
+            padding: 16px;
+        }
+
+        .panel-section-title {
+            font-size: 0.82rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--accent-brown);
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        /* Input Search Stylings */
+        .search-box-wrapper {
+            position: relative;
+            margin-bottom: 6px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 10px 14px 10px 36px;
+            font-size: 0.85rem;
+            font-family: inherit;
+            border: 1px solid var(--border-brown);
+            border-radius: var(--radius-sharp);
+            background: #FFF;
+            color: var(--text-dark);
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .search-input:focus {
+            border-color: var(--primary-coffee);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+
+        /* Switch Controls & Checkboxes */
+        .layer-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px dashed var(--border-brown);
+        }
+
+        .layer-item:last-child {
+            border-bottom: none;
+        }
+
+        .layer-label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-dark);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Custom Toggle Switch */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 38px;
+            height: 22px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #DDD2C7;
+            transition: .3s;
+            border-radius: 20px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: var(--primary-coffee);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(16px);
+        }
+
+        /* Basemap Select Dropdown */
+        .basemap-select {
+            width: 100%;
+            padding: 9px 12px;
+            font-size: 0.85rem;
+            font-family: inherit;
+            border: 1px solid var(--border-brown);
+            border-radius: var(--radius-sharp);
+            background: #FFF;
+            color: var(--text-dark);
+            cursor: pointer;
+            outline: none;
+        }
+
+        /* Legenda Panel Collapsible */
+        .legend-content {
+            margin-top: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.8rem;
+            color: var(--text-dark);
+        }
+
+        .legend-color-box {
+            width: 18px;
+            height: 14px;
+            border-radius: 2px;
+            border: 1px solid var(--primary-coffee);
+            background: rgba(198, 169, 146, 0.35);
+        }
+
+        /* Tombol Kembali Terpisah (Pojok Kiri Bawah) */
+        .btn-back-bottom {
+            position: absolute;
+            bottom: 20px;
+            left: 16px;
+            z-index: 1000;
+            padding: 10px 16px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--primary-coffee);
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        .btn-back-bottom:hover {
+            color: var(--accent-brown);
+            transform: translateY(-2px);
+        }
+
+        /* Export Button */
+        .btn-export {
+            width: 100%;
+            padding: 10px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            font-family: inherit;
+            color: #FFF;
+            background-color: var(--primary-coffee);
+            border: none;
+            border-radius: var(--radius-sharp);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: background 0.2s ease;
+        }
+
+        .btn-export:hover {
+            background-color: var(--accent-hover);
+        }
+
+        /* ==========================================================================
+           CUSTOM OPENLAYERS CONTROL & POPUP OVERRIDE
+           ========================================================================== */
+        .ol-zoom {
+            top: 105px !important;
+            left: 16px !important;
+            background-color: transparent !important;
+            padding: 0 !important;
+            border: 1px solid var(--border-brown) !important;
+            box-shadow: var(--shadow-soft) !important;
+            border-radius: var(--radius-sharp) !important;
+            overflow: hidden;
+        }
+
+        .ol-zoom button {
+            background-color: var(--panel-bg) !important;
+            color: var(--primary-coffee) !important;
+            border-bottom: 1px solid var(--border-brown) !important;
+            backdrop-filter: blur(8px);
+            margin: 0 !important;
+            width: 32px !important;
+            height: 32px !important;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .ol-zoom button:hover {
+            background-color: #FFF !important;
+        }
+
+        /* Sembunyikan layerswitcher bawaan OpenLayers agar digantikan sidebar kustom */
+        .layer-switcher, .ol-layerswitcher {
+            display: none !important;
+        }
+
+        /* Custom Modern OpenLayers Popup */
+        .ol-popup {
+            position: absolute;
+            background-color: var(--bg-cream) !important;
+            border: 1px solid var(--border-brown) !important;
+            box-shadow: var(--shadow-soft) !important;
+            border-radius: var(--radius-sharp) !important;
+            padding: 12px 14px !important;
+            bottom: 14px;
+            left: -50px;
+            min-width: 240px;
+            color: var(--text-dark);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        .ol-popup:after, .ol-popup:before {
+            top: 100%;
+            border: solid transparent;
+            content: " ";
+            height: 0;
+            width: 0;
+            position: absolute;
+            pointer-events: none;
+        }
+
+        .ol-popup:after {
+            border-top-color: var(--bg-cream);
+            border-width: 10px;
+            left: 48px;
+            margin-left: -10px;
+        }
+
+        .ol-popup:before {
+            border-top-color: var(--border-brown);
+            border-width: 11px;
+            left: 48px;
+            margin-left: -11px;
+        }
+
+        .ol-popup-closer {
+            text-decoration: none;
+            position: absolute;
+            top: 8px;
+            right: 10px;
+            color: var(--text-muted);
+            font-weight: 700;
+        }
+
+        .ol-popup-closer:after {
+            content: "✕";
+        }
+
+        #popup-content table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+            margin-top: 6px;
+        }
+
+        #popup-content th, #popup-content td {
+            padding: 4px 0;
+            text-align: left;
+            border-bottom: 1px dashed var(--border-brown);
+        }
+
+        #popup-content th {
+            color: var(--text-muted);
+            font-weight: 500;
+            width: 45%;
+        }
+
+        #popup-content td {
+            color: var(--text-dark);
+            font-weight: 600;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 640px) {
+            .app-header {
+                max-width: calc(100vw - 32px);
+            }
+            .sidebar-control {
+                top: auto;
+                bottom: 16px;
+                right: 16px;
+                left: 16px;
+                width: auto;
+                max-height: 45vh;
+            }
+            .ol-zoom {
+                top: 115px !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- App Header Banner -->
+    <div class="app-header glass-panel">
+        <h1 class="app-title">
+            <i class="fas fa-map-marked-alt" style="color: var(--accent-brown);"></i>
+            Peta Sebaran Lokasi Wisata
+        </h1>
+        <p class="app-subtitle">Kabupaten Wonosobo, Jawa Tengah</p>
+    </div>
+
+    <!-- Tombol Kembali Melayang di Pojok Kiri Bawah -->
+    <a href="storymap.html" class="btn-back-bottom glass-panel">
+        <i class="fas fa-arrow-left"></i> Kembali ke StoryMap
+    </a>
+
+    <!-- Container Peta Utama OpenLayers -->
+    <div id="map">
+        <div id="popup" class="ol-popup">
+            <a href="#" id="popup-closer" class="ol-popup-closer"></a>
+            <div id="popup-content"></div>
+        </div>
+    </div>
+
+    <!-- Floating Sidebar Controls -->
+    <div class="sidebar-control glass-panel">
+        
+        <!-- Pencarian Lokasi Wisata -->
+        <div>
+            <div class="panel-section-title">
+                <span>Pencarian</span>
+            </div>
+            <div class="search-box-wrapper">
+                <i class="fas fa-search search-icon"></i>
+                <input type="text" id="searchInput" class="search-input" placeholder="Cari Lokasi Wisata...">
+            </div>
+        </div>
+
+        <!-- Pilih Basemap -->
+        <div>
+            <div class="panel-section-title">
+                <span>Peta Dasar (Basemap)</span>
+            </div>
+            <select id="basemapSelect" class="basemap-select">
+                <option value="positron">CartoDB Positron (Light Minimal)</option>
+                <option value="googleRoad">Google Road Map</option>
+                <option value="satellite">Esri World Imagery (Satelit)</option>
+            </select>
+        </div>
+
+        <!-- Kontrol Layer -->
+        <div>
+            <div class="panel-section-title">
+                <span>Lapisan Data</span>
+            </div>
+            <div class="layer-item">
+                <span class="layer-label">
+                    <i class="fas fa-map-pin" style="color: #C0392B; font-size: 1rem; width: 18px; text-align: center;"></i>
+                    Lokasi Wisata
+                </span>
+                <label class="switch">
+                    <input type="checkbox" id="toggleWisata" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <div class="layer-item">
+                <span class="layer-label">
+                    <i class="fas fa-draw-polygon" style="color: var(--accent-brown); width: 18px; text-align: center;"></i>
+                    Administrasi Wonosobo
+                </span>
+                <label class="switch">
+                    <input type="checkbox" id="toggleAdmin" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Legenda Peta (Collapsible) -->
+        <div>
+            <div class="panel-section-title" style="cursor: pointer;" onclick="toggleLegend()">
+                <span>Legenda Peta</span>
+                <i id="legendIcon" class="fas fa-chevron-up"></i>
+            </div>
+            <div id="legendContainer" class="legend-content">
+                <div class="legend-item">
+                    <i class="fas fa-map-pin" style="color: #C0392B; font-size: 1rem; width: 18px; text-align: center;"></i>
+                    <span>Titik Lokasi Wisata</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color-box"></div>
+                    <span>Batas Kecamatan Kab. Wonosobo</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ekspor Data -->
+        <div style="margin-top: 6px;">
+            <button class="btn-export" onclick="exportGeoJSON()">
+                <i class="fas fa-file-download"></i> Ekspor GeoJSON Lokasi Wisata
+            </button>
+        </div>
+
+    </div>
+
+    <!-- Script Dependensi Bawaan OpenLayers (qgis2web) -->
+    <script src="resources/qgis2web_expressions.js"></script>
+    <script src="./resources/functions.js"></script>
+    <script src="./resources/ol.js"></script>
+    <script src="./resources/ol-layerswitcher.js"></script>
+    <script src="resources/photon-geocoder-autocomplete.min.js"></script>
+    <script src="resources/olms.js"></script>
+    <script src="layers/ADM_Wonosobo_0.js"></script>
+    <script src="layers/LokasiWisata_1.js"></script>
+    <script src="styles/ADM_Wonosobo_0_style.js"></script>
+    <script src="styles/LokasiWisata_1_style.js"></script>
+    <script src="./layers/layers.js" type="text/javascript"></script> 
+    <script src="./resources/Autolinker.min.js"></script>
+    <script src="./resources/qgis2web.js"></script>
+
+    <!-- Script Kontrol Interaktif Kustom OpenLayers -->
+    <script>
+        /* ==========================================================================
+           1. TAMBAHAN BASEMAP KUSTOM (Sesuai Pilihan Dropdown Peta.html)
+           ========================================================================== */
+        var basemapPositron = new ol.layer.Tile({
+            title: 'CartoDB Positron',
+            type: 'base',
+            visible: true,
+            source: new ol.source.XYZ({
+                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+                attributions: 'Tiles &copy; Esri'
+            })
+        });
+
+        var basemapGoogle = new ol.layer.Tile({
+            title: 'Google Road Map',
+            type: 'base',
+            visible: false,
+            source: new ol.source.XYZ({
+                url: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+                attributions: '&copy; Google Maps'
+            })
+        });
+
+        var basemapSatellite = new ol.layer.Tile({
+            title: 'Esri World Imagery',
+            type: 'base',
+            visible: false,
+            source: new ol.source.XYZ({
+                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                attributions: '&copy; Esri World Imagery'
+            })
+        });
+
+        // Masukkan layer basemap ke urutan paling bawah (indeks 0) pada objek map OpenLayers
+        if (typeof map !== 'undefined') {
+            map.getLayers().insertAt(0, basemapSatellite);
+            map.getLayers().insertAt(0, basemapGoogle);
+            map.getLayers().insertAt(0, basemapPositron);
+        }
+
+        // Handler pergantian Basemap
+        document.getElementById('basemapSelect').addEventListener('change', function(e) {
+            var val = e.target.value;
+            basemapPositron.setVisible(val === 'positron');
+            basemapGoogle.setVisible(val === 'googleRoad');
+            basemapSatellite.setVisible(val === 'satellite');
+        });
+
+        /* ==========================================================================
+           2. TOGGLE VISIBILITAS LAYER (lyr_ADM_Wonosobo_0 & lyr_LokasiWisata_1)
+           ========================================================================== */
+        document.getElementById('toggleWisata').addEventListener('change', function(e) {
+            if (typeof lyr_LokasiWisata_1 !== 'undefined') {
+                lyr_LokasiWisata_1.setVisible(e.target.checked);
+            }
+        });
+
+        document.getElementById('toggleAdmin').addEventListener('change', function(e) {
+            if (typeof lyr_ADM_Wonosobo_0 !== 'undefined') {
+                lyr_ADM_Wonosobo_0.setVisible(e.target.checked);
+            }
+        });
+
+        // Toggle Buka/Tutup Legenda
+        function toggleLegend() {
+            var container = document.getElementById('legendContainer');
+            var icon = document.getElementById('legendIcon');
+            if (container.style.display === 'none') {
+                container.style.display = 'flex';
+                icon.className = 'fas fa-chevron-up';
+            } else {
+                container.style.display = 'none';
+                icon.className = 'fas fa-chevron-down';
+            }
+        }
+
+        /* ==========================================================================
+           3. PENCARIAN LOKASI WISATA PADA LAYER OPENLAYERS
+           ========================================================================== */
+        document.getElementById('searchInput').addEventListener('input', function(e) {
+            var query = e.target.value.toLowerCase().trim();
+            if (!query || typeof lyr_LokasiWisata_1 === 'undefined') return;
+
+            var source = lyr_LokasiWisata_1.getSource();
+            var features = source.getFeatures();
+
+            for (var i = 0; i < features.length; i++) {
+                var props = features[i].getProperties();
+                // Mencari di seluruh nilai atribut feature (Nama, Wisata, Objek, dll.)
+                var match = Object.values(props).some(function(val) {
+                    return typeof val === 'string' && val.toLowerCase().includes(query);
+                });
+
+                if (match) {
+                    var geom = features[i].getGeometry();
+                    var coord = geom.getCoordinates();
+                    map.getView().animate({
+                        center: coord,
+                        zoom: 14,
+                        duration: 600
+                    });
+                    break;
+                }
+            }
+        });
+
+        /* ==========================================================================
+           4. EKSPOR GEOJSON LOKASI WISATA
+           ========================================================================== */
+        function exportGeoJSON() {
+            if (typeof json_LokasiWisata_1 === 'undefined') {
+                alert("Data Lokasi Wisata tidak ditemukan!");
+                return;
+            }
+            var dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(json_LokasiWisata_1));
+            var downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", "Lokasi_Wisata_Wonosobo.geojson");
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+        }
+    </script>
+</body>
+</html>
